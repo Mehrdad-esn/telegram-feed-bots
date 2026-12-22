@@ -12,7 +12,7 @@ loop — each bot is a plain script you run from cron or any scheduler.
   Bluesky mirror: [@shiplogdev.bsky.social](https://bsky.app/profile/shiplogdev.bsky.social)
 - **[@IsItDownDev](https://t.me/IsItDownDev)** — outage & recovery alerts for
   OpenAI, Claude, GitHub, Cloudflare, Vercel and npm; one message per
-  incident, edited in place.
+  incident, updates as replies to the original message.
 - **[@ClaimFreePC](https://t.me/ClaimFreePC)** — 100%-off limited-time PC
   games from Epic Games, Steam and GOG, posted with cover art. No DLC spam,
   no demos, no raffles. Bluesky mirror: [@claimfreepc.bsky.social](https://bsky.app/profile/claimfreepc.bsky.social)
@@ -22,7 +22,7 @@ loop — each bot is a plain script you run from cron or any scheduler.
 | Script | Source | What it posts |
 |---|---|---|
 | `releases_bot.py` | GitHub Atom feeds | Stable releases only; prerelease regex + per-repo tag allowlists, per-repo silent seeding |
-| `status_bot.py` | Statuspage v2 JSON | New incidents, in-place updates, recovery; seeds from both `incidents.json` and `unresolved.json` |
+| `status_bot.py` | Statuspage v2 JSON | New incidents, updates as replies, recovery; seeds from both `incidents.json` and `unresolved.json` |
 | `freegames_bot.py` | Epic Games + GamerPower APIs | Free-to-keep games with `sendPhoto` cover art and a quality gate |
 
 Shared core in `common_tg.py`: HTTP with gzip/ETag handling, atomic JSON

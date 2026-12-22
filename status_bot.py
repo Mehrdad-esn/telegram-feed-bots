@@ -200,33 +200,35 @@ def run(args):
                     print(f"[DRY UPDATE] {key}\n{text}\n")
                     continue
                 msg_id = tracked.get("msg_id")
-                updated_ok = False
+                # Never edit the original incident message (Mehrdad, 23 Dec
+                # 2026): every update, including resolved, is a NEW message
+                # replying to the original, so subscribers get notified and
+                # the thread stays readable.
+                pend_key = f"{key}:upd:{upd_id}:{status}"
+                if pend_key in state["pending"]:
+                    continue
+                state["pending"][pend_key] = int(time.time())
+                save_state(STATE_PATH, state)
+                payload = {
+                    "chat_id": CHAT_ID, "text": text, "parse_mode": "HTML",
+                    "link_preview_options": {"is_disabled": True},
+                }
                 if msg_id:
-                    try:
-                        safe_tg_call(tg_call, "editMessageText", {
-                            "chat_id": CHAT_ID, "message_id": msg_id, "text": text,
-                            "parse_mode": "HTML",
-                            "link_preview_options": {"is_disabled": True},
-                        })
-                        updated_ok = True
-                    except TelegramAPIError as exc:
-                        if "message to edit not found" not in exc.description \
-                                and "message can't be edited" not in exc.description:
-                            print(f"edit {key} transient: {short_err(exc)}", file=sys.stderr)
-                            continue
-                    except Exception as exc:
-                        print(f"edit {key} ambiguous: {short_err(exc)}", file=sys.stderr)
-                        continue
-                if not updated_ok and status in ("resolved", "postmortem"):
-                    try:
-                        safe_tg_call(tg_call, "sendMessage", {
-                            "chat_id": CHAT_ID, "text": text, "parse_mode": "HTML",
-                            "link_preview_options": {"is_disabled": True},
-                        })
-                        updated_ok = True
-                    except Exception as exc:
-                        print(f"resolved fallback {key}: {short_err(exc)}", file=sys.stderr)
-                if updated_ok or status in ("resolved", "postmortem"):
+                    payload["reply_parameters"] = {"message_id": msg_id}
+                try:
+                    safe_tg_call(tg_call, "sendMessage", payload)
+                    updated_ok = True
+                except TelegramAPIError as exc:
+                    if isinstance(exc.code, int) and 400 <= exc.code < 500:
+                        state["pending"].pop(pend_key, None)
+                        save_state(STATE_PATH, state)
+                    print(f"update send {key}: {short_err(exc)}", file=sys.stderr)
+                    continue
+                except Exception as exc:
+                    print(f"update send {key} ambiguous: {short_err(exc)}", file=sys.stderr)
+                    continue
+                state["pending"].pop(pend_key, None)
+                if updated_ok:
                     if status in ("resolved", "postmortem"):
                         state["incidents"].pop(key, None)
                         state["resolved_keys"].append(key)
