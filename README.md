@@ -9,12 +9,13 @@ loop — each bot is a plain script you run from cron or any scheduler.
 - **[@ShipLogDev](https://t.me/ShipLogDev)** — stable releases of 23 popular
   open-source AI & dev tools (uv, ruff, CPython, Ollama, Claude Code, Codex,
   VS Code, Bun, Deno, Django, React, Tailwind…), pre-releases filtered out.
+  Bluesky mirror: [@shiplogdev.bsky.social](https://bsky.app/profile/shiplogdev.bsky.social)
 - **[@IsItDownDev](https://t.me/IsItDownDev)** — outage & recovery alerts for
   OpenAI, Claude, GitHub, Cloudflare, Vercel and npm; one message per
   incident, edited in place.
 - **[@ClaimFreePC](https://t.me/ClaimFreePC)** — 100%-off limited-time PC
   games from Epic Games, Steam and GOG, posted with cover art. No DLC spam,
-  no demos, no raffles.
+  no demos, no raffles. Bluesky mirror: [@claimfreepc.bsky.social](https://bsky.app/profile/claimfreepc.bsky.social)
 
 ## The bots
 
