@@ -144,11 +144,31 @@ def clean_title(title: str) -> str:
 
 
 def clean_notes(notes: str) -> str:
-    """Drop commit-trailer noise (Co-authored-by, Signed-off-by) from notes."""
-    notes = re.sub(r"\s*Co-authored-by:.*$", "", notes or "", flags=re.S)
-    notes = re.sub(r"\s*Signed-off-by:.*$", "", notes, flags=re.S)
-    return notes.strip()
+    """Drop PR numbers and commit-trailer noise from release notes.
 
+    Covers Co-authored-by/Signed-off-by (and similar) trailers, parenthetical
+    PR-ref lists like "( #123 , #456 )", "by @user in #123" attributions,
+    owner/repo#123 cross-refs, and any remaining standalone #123 refs.
+    """
+    notes = notes or ""
+    notes = re.sub(
+        r"\s*\b(?:Co-authored-by|Signed-off-by|Reviewed-by|Acked-by|Tested-by):.*$",
+        "", notes, flags=re.S | re.I,
+    )
+    notes = re.sub(
+        r"\(\s*#\d+(?:\s*,\s*#\d+)*\s*"
+        r"(?:by\s+@[\w-]+(?:\s+and\s+@[\w-]+)*)?\s*\)",
+        "", notes,
+    )
+    notes = re.sub(r"\s+by\s+@[\w-]+(?:\s+and\s+@[\w-]+)*\s+in\s+#\d+", "", notes)
+    notes = re.sub(r"\(?\s*[\w.-]+/[\w.-]+#\d+\s*\)?", " ", notes)
+    notes = re.sub(r"(?<=\s)#\d+\b", "", notes)
+    notes = re.sub(r"^#\d+\b\s*", "", notes)
+    notes = re.sub(r"\s+by\s+@[\w-]+(?:\s+and\s+@[\w-]+)*", "", notes)
+    notes = re.sub(r"\s+([.,;:!?])", r"\1", notes)
+    notes = re.sub(r"\(\s*\)", "", notes)
+    notes = re.sub(r"\s{2,}", " ", notes).strip()
+    return "" if notes in {".", ""} else notes
 
 def format_release(repo: str, ent: dict) -> str:
     lines = [f"📦 <b>{html.escape(repo)} — {html.escape(clean_title(ent['title']))}</b>"]
