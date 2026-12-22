@@ -138,10 +138,23 @@ def fetch_repo(repo: str, meta: dict) -> tuple[bool, list[dict], dict]:
         return True, [entry], meta
 
 
+def clean_title(title: str) -> str:
+    """Drop trailing PR refs like ' (#37413)' from release titles."""
+    return re.sub(r"\s*\(#\d+\)\s*$", "", title or "").strip()
+
+
+def clean_notes(notes: str) -> str:
+    """Drop commit-trailer noise (Co-authored-by, Signed-off-by) from notes."""
+    notes = re.sub(r"\s*Co-authored-by:.*$", "", notes or "", flags=re.S)
+    notes = re.sub(r"\s*Signed-off-by:.*$", "", notes, flags=re.S)
+    return notes.strip()
+
+
 def format_release(repo: str, ent: dict) -> str:
-    lines = [f"📦 <b>{html.escape(repo)} — {html.escape(ent['title'])}</b>"]
-    if ent["notes"]:
-        lines.append(html.escape(ent["notes"]))
+    lines = [f"📦 <b>{html.escape(repo)} — {html.escape(clean_title(ent['title']))}</b>"]
+    notes = clean_notes(ent.get("notes", ""))
+    if notes:
+        lines.append(html.escape(notes))
     link = safe_url(ent["url"])
     if link:
         lines.append(f'<a href="{link}">Full Release Notes</a>')
