@@ -58,3 +58,10 @@ script every 15 minutes; internal poll gates keep source requests polite
 ## License
 
 MIT
+
+## Disclosure
+
+These bots were built with heavy AI assistance (vibe-coded, then reviewed,
+tested and iterated in production). The design decisions and failure modes
+described above are real and came from running them live; the code is open
+for anyone to inspect.
