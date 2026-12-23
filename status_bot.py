@@ -214,7 +214,12 @@ def run(args):
                     "link_preview_options": {"is_disabled": True},
                 }
                 if msg_id:
-                    payload["reply_parameters"] = {"message_id": msg_id}
+                    payload["reply_parameters"] = {
+                        "message_id": msg_id,
+                        # If the original was deleted, still send the update
+                        # standalone instead of failing every poll.
+                        "allow_sending_without_reply": True,
+                    }
                 try:
                     safe_tg_call(tg_call, "sendMessage", payload)
                     updated_ok = True
