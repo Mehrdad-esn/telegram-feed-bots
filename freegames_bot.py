@@ -22,7 +22,7 @@ CHAT_ID = os.environ.get("FREEGAMES_CHAT_ID", "@ClaimFreePC")
 CONNECTOR = ""  # token comes from TELEGRAM_BOT_TOKEN
 _ADMIN = os.environ.get("TELEGRAM_ADMIN_CHAT_ID", "")
 ADMIN_ID = int(_ADMIN) if _ADMIN else None
-POLL_INTERVAL_SEC = int(os.environ.get("FREEGAMES_POLL_SEC", "3600"))
+POLL_INTERVAL_SEC = int(os.environ.get("FREEGAMES_POLL_SEC", "3300"))
 
 EPIC_URL = (
     "https://store-site-backend-static.ak.epicgames.com/"
@@ -36,7 +36,7 @@ REJECT_RE = re.compile(
     re.I,
 )
 GP_PLATFORMS_OK = ("steam", "epic", "gog")
-GP_REJECT_SOURCE_RE = re.compile(r"indiegala|stove", re.I)
+GP_REJECT_SOURCE_RE = re.compile(r"indiegala|\bstove\b", re.I)
 GP_REJECT_TEXT_RE = re.compile(
     r"\b(arp|alienware arena|points required|level \d+|gleam|raffle|contest|"
     r"sweepstakes|requires \d+ .*points)\b",
@@ -117,6 +117,9 @@ def fetch_epic(now: datetime) -> list[dict]:
         title = (el.get("title") or "").strip()
         if not title or REJECT_RE.search(title):
             continue
+        # live freebies are "OTHERS", so exclude add-ons rather than require BASE_GAME
+        if (el.get("offerType") or "").upper() in ("ADD_ON", "DLC"):
+            continue
         total = (el.get("price") or {}).get("totalPrice") or {}
         orig_cents = total.get("originalPrice") or 0
         # Epic's US response reports originalPrice 0 during a 100% promo;
@@ -132,7 +135,8 @@ def fetch_epic(now: datetime) -> list[dict]:
                     continue
                 s_dt = parse_iso(offer.get("startDate") or "")
                 e_dt = parse_iso(offer.get("endDate") or "")
-                if s_dt and e_dt and s_dt <= now < e_dt:
+                # a promo that runs for months is a free-to-play item, not a giveaway
+                if s_dt and e_dt and s_dt <= now < e_dt and (e_dt - s_dt).days <= 31:
                     active, end_dt = True, e_dt
                     break
             if active:
@@ -202,7 +206,7 @@ def fetch_gamerpower(now: datetime) -> list[dict]:
         gamerpower_url = item.get("gamerpower_url") or ""
         description = item.get("description") or ""
         instructions = item.get("instructions") or ""
-        if GP_REJECT_SOURCE_RE.search(url + gamerpower_url + platforms + description):
+        if GP_REJECT_SOURCE_RE.search(" ".join((url, gamerpower_url, platforms, raw_title))):
             continue
         if GP_REJECT_TEXT_RE.search(description) or GP_REJECT_TEXT_RE.search(instructions):
             continue
@@ -256,10 +260,27 @@ def run(args):
         return 0
     state["last_poll_ts"] = now_ts
 
+    # title dedupe expires, so a game given away again later is posted
+    titles = state.get("posted_titles") or {}
+    if isinstance(titles, list):
+        titles = {t: now_ts for t in titles}
+    state["posted_titles"] = {t: ts for t, ts in titles.items() if ts > now_ts - 45 * 86400}
+    # per-source seeding; an existing state file counts as fully seeded
+    state.setdefault("seeded_sources", [] if is_first else ["fetch_epic", "fetch_gamerpower"])
+
     games, errors = [], 0
     for fn in (fetch_epic, fetch_gamerpower):
         try:
-            games.extend(fn(now))
+            found = fn(now)
+            if fn.__name__ not in state["seeded_sources"] and not (args.post_initial or args.dry_run):
+                for g in found:
+                    state["posted_ids"].append(g["id"])
+                    if g["norm"]:
+                        state["posted_titles"][g["norm"]] = now_ts
+                state["seeded_sources"].append(fn.__name__)
+                print(f"seeded {len(found)} from {fn.__name__} silently")
+                continue
+            games.extend(found)
         except Exception as exc:
             errors += 1
             print(f"{fn.__name__}: {short_err(exc)}", file=sys.stderr)
@@ -272,15 +293,6 @@ def run(args):
             save_state(STATE_PATH, state)
         return 1
     state["consecutive_failures"] = 0
-
-    if is_first and not args.post_initial and not args.dry_run:
-        for g in games:
-            state["posted_ids"].append(g["id"])
-            if g["norm"]:
-                state["posted_titles"].append(g["norm"])
-        save_state(STATE_PATH, state)
-        print(f"seeded {len(games)} active giveaways silently")
-        return 0
 
     seen_ids = set(state["posted_ids"])
     seen_titles = set(state["posted_titles"])
@@ -328,7 +340,7 @@ def run(args):
             state["posted_ids"].append(g["id"])
             seen_ids.add(g["id"])
             if g["norm"]:
-                state["posted_titles"].append(g["norm"])
+                state["posted_titles"][g["norm"]] = now_ts
                 seen_titles.add(g["norm"])
             save_state(STATE_PATH, state)
         except TelegramAPIError as exc:
@@ -340,7 +352,6 @@ def run(args):
             print(f"send {g['id']} ambiguous: {short_err(exc)}", file=sys.stderr)
 
     state["posted_ids"] = state["posted_ids"][-500:]
-    state["posted_titles"] = state["posted_titles"][-500:]
     if not args.dry_run:
         save_state(STATE_PATH, state)
     return 0

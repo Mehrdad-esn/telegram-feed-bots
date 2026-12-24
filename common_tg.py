@@ -199,8 +199,8 @@ def safe_url(url: str) -> str:
 
 def normalize_alert_meta(state: dict):
     f = state.get("consecutive_failures", 0)
-    if type(f) is not int or f < 0:
-        state["consecutive_failures"] = 0
+    # always set the key: the bots do state["consecutive_failures"] += 1
+    state["consecutive_failures"] = f if type(f) is int and f >= 0 else 0
     if not valid_pos(state.get("last_alert_ts", 0)):
         state["last_alert_ts"] = 0
 
