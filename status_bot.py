@@ -205,10 +205,14 @@ def run(args):
                 }
                 save_state(STATE_PATH, state)
                 try:
-                    entry["msg_id"] = safe_tg_call(tg_call, "sendMessage", {
+                    opening = {
                         "chat_id": CHAT_ID, "text": text, "parse_mode": "HTML",
                         "link_preview_options": {"is_disabled": True},
-                    })["message_id"]
+                    }
+                    # Minor incidents open silently; major/critical ring.
+                    opening["disable_notification"] = impact == "minor"
+                    entry["msg_id"] = safe_tg_call(
+                        tg_call, "sendMessage", opening)["message_id"]
                 except Exception as exc:
                     code = getattr(exc, "code", None)
                     if (isinstance(code, int) and 400 <= code < 500) or never_sent(exc):
@@ -235,6 +239,8 @@ def run(args):
                     "chat_id": CHAT_ID, "text": text, "parse_mode": "HTML",
                     "link_preview_options": {"is_disabled": True},
                 }
+                # Intermediate updates silent; resolved rings.
+                payload["disable_notification"] = status not in ("resolved", "postmortem")
                 if msg_id:
                     payload["reply_parameters"] = {
                         "message_id": msg_id,
